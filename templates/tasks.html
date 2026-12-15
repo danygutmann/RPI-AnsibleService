@@ -16,7 +16,12 @@
       {% for task in tasks %}
         <li class="d-flex justify-content-between align-items-center">
           <span>{{ task }}</span>
-          <a class="btn btn-sm btn-outline-primary" href="{{ url_for('editor_page', category='tasks', filename=task) }}">Bearbeiten</a>
+          <div class="d-flex gap-2">
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('editor_page', category='tasks', filename=task) }}">Bearbeiten</a>
+            <form method="post" action="{{ url_for('delete_file', category='tasks', filename=task) }}" onsubmit="return confirm('Datei wirklich löschen?')">
+              <button class="btn btn-sm btn-outline-danger" type="submit" aria-label="{{ task }} löschen">Löschen</button>
+            </form>
+          </div>
         </li>
       {% endfor %}
     </ul>

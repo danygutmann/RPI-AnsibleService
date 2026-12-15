@@ -20,7 +20,7 @@ Kleine Flask-Weboberfläche zum Ausführen von Ansible-Playbooks auf Raspberry P
 - Weboberfläche (Port `5000`) mit Runner (`/`), Inventories (`/inventories`), Playbooks (`/playbooks`) und Tasks (`/tasks`)
 - Erkennt automatisch alle `*.yml`/`*.yaml`-Playbooks in `jobs/` (Dateien mit `hosts:` oder `import_playbook:`)
 - Erkennt Inventories im Ordner `inventory/` (`.ini`, `.yml`, `.yaml`)
-- Ermöglicht das Bearbeiten und Anlegen von Playbooks, Tasks und Inventories im Browser
+- Ermöglicht das Anlegen, Bearbeiten und bestätigte Löschen von Playbooks, Tasks und Inventories im Browser
 - Es werden nur aktuell angebotene Dateinamen akzeptiert (keine beliebigen Pfade); Timeout 30 Minuten
 
 ## Projektstruktur
@@ -29,8 +29,9 @@ Kleine Flask-Weboberfläche zum Ausführen von Ansible-Playbooks auf Raspberry P
 |------|--------------|
 | `app.py` | Flask-Anwendung (Projektpfad automatisch, optional `APP_DIR`) |
 | `Dockerfile` | Eigenständiges Image: Python 3.12, Ansible, Collections, Projektdateien |
-| `Docker_compose.yml` | Compose-Datei (baut das Image) |
+| `Docker_compose.yml` | Compose-Datei (lädt das veröffentlichte Image) |
 | `Docker_compose.dev.yml` | Override für die Entwicklung (Code als Volume) |
+| `.github/workflows/image.yml` | Baut und veröffentlicht das Image auf GitHub |
 | `ansible.cfg` | Ansible-Konfiguration (`host_key_checking = False`, Log `ansible.log`) |
 | `inventory/` | Inventories, z. B. `RPI_A.ini`, `RPI_B.ini`, `Team_X.ini` |
 | `inventory.ini` | Standard-Inventory für die CLI-Nutzung |
@@ -47,17 +48,22 @@ Kleine Flask-Weboberfläche zum Ausführen von Ansible-Playbooks auf Raspberry P
 
 ## Schnellstart mit Docker Compose
 
-Das Image ist eigenständig („to go“): `Dockerfile` installiert Abhängigkeiten und Collections und kopiert das gesamte Projekt nach `/app`. Der Projektpfad wird automatisch ermittelt (Verzeichnis von `app.py`, überschreibbar mit `APP_DIR`). Es ist kein Volume und keine Pfadanpassung nötig.
+GitHub Actions baut bei jedem Push auf `main` und manuell ein Image für `linux/amd64` und `linux/arm64` und veröffentlicht es als `ghcr.io/danygutmann/rpi-ansibleservice:latest` sowie mit der Commit-SHA als Tag. Das GHCR-Paket muss nach der ersten Veröffentlichung in den Package-Einstellungen öffentlich geschaltet werden; andernfalls ist vor dem Pull eine GHCR-Anmeldung mit Leserechten erforderlich. Das Image enthält die Abhängigkeiten, Collections und Projektdateien.
+
+Für den Betrieb wird nur die Datei `Docker_compose.yml` benötigt:
 
 ```bash
-git clone https://github.com/danygutmann/RPI-AnsibleService.git
-cd RPI-AnsibleService
-docker compose -f Docker_compose.yml up -d --build
+docker compose -f Docker_compose.yml pull
+docker compose -f Docker_compose.yml up -d
 ```
 
 Öffnen: <http://localhost:5000>. Stoppen: `docker compose -f Docker_compose.yml down`.
 
-Inventories und Playbooks sind im Image enthalten; nach Änderungen neu bauen (`up -d --build`).
+Die Compose-Datei legt für `inventory/`, `jobs/` und `tasks/` benannte Volumes an. Beim ersten Start werden sie mit den Dateien aus dem Image gefüllt; Änderungen und Löschungen im Browser bleiben bei Updates und Container-Neuerstellung erhalten. Spätere Image-Updates überschreiben diese Volumes nicht und ergänzen dort auch keine neuen Beispieldateien. `docker compose down -v` löscht diese Daten; Volumes regelmäßig sichern.
+
+**Umstieg von einem bestehenden Container:** Vor dessen Entfernung die Daten sichern, z. B. `docker cp rpi-ansible-service:/app/inventory ./inventory-backup` und entsprechend für `/app/jobs` und `/app/tasks`. Nach dem Start mit der neuen Compose-Datei die benötigten Dateien aus den Backups in die jeweiligen Container-Verzeichnisse zurückkopieren, z. B. `docker cp ./inventory-backup/. rpi-ansible-service:/app/inventory/`. Dies ergänzt bzw. überschreibt Dateien, entfernt aber keine bereits im Volume vorhandenen Dateien. SSH-Schlüssel weiterhin separat sichern.
+
+Updates werden mit denselben `pull`- und `up -d`-Befehlen eingespielt. Das Image enthält die im Repository versionierten Dateien: Keine Zugangsdaten darin ablegen, insbesondere wenn das Paket öffentlich ist.
 
 ## Entwicklungsmodus
 
@@ -110,8 +116,8 @@ Inventory-Eintrag ohne Passwort:
 
 ### Neue Raspberry Pis hinzufügen
 
-1. Neue Datei in `inventory/` anlegen oder über die Inventories-Seite im Browser erstellen.
-2. Image neu bauen (oder Entwicklungsmodus nutzen) – das Inventory erscheint automatisch in der Auswahl.
+1. Neue Datei im Container unter `/app/inventory/` ablegen oder über die Inventories-Seite im Browser erstellen.
+2. Die Datei erscheint automatisch in der Auswahl. Änderungen im Browser bleiben im Inventory-Volume erhalten.
 
 ### Konfiguration über Umgebungsvariablen
 
@@ -206,7 +212,7 @@ Die Weboberfläche hat keine Authentifizierung und kann Inventories/Playbooks ä
 
 | Problem | Lösung |
 |---------|--------|
-| Keine Playbooks/Inventories sichtbar | Image neu bauen (`up -d --build`); im Entwicklungsmodus Volume prüfen |
+| Keine Playbooks/Inventories sichtbar | Volume-Inhalt prüfen; bestehende Volumes werden beim Image-Update nicht automatisch ergänzt |
 | `community.docker` nicht gefunden | Collections installieren (siehe oben) |
 | SSH-Timeout / unreachable | Netzwerk, IP, Benutzer und Passwort prüfen; Container braucht Zugriff auf das LAN |
 | Logs ansehen | `docker compose logs -f` |

@@ -1,12 +1,19 @@
 services:
   ansible-web:
-    build: .
-    image: rpi-ansible-service
+    image: ghcr.io/danygutmann/rpi-ansibleservice:latest
     container_name: rpi-ansible-service
     restart: unless-stopped
     ports:
       - "5000:5000"
     volumes:
+      - inventory:/app/inventory
+      - jobs:/app/jobs
+      - tasks:/app/tasks
       # Privater SSH-Schlüssel read-only vom NAS (Hostpfad per .env/Portainer setzen).
       # Standard /dev/null = kein Schlüssel; die App meldet dann "kein gültiger Schlüssel".
       - ${SSH_KEY_HOST_PATH:-/dev/null}:${SSH_KEY_CONTAINER_PATH:-/run/secrets/zap_hosting_rsa}:ro
+
+volumes:
+  inventory:
+  jobs:
+  tasks:
