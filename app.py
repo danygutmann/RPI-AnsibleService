@@ -179,6 +179,35 @@ def tasks_page():
     return render_template("tasks.html", tasks=list_tasks())
 
 
+@app.post("/delete/<category>/<filename>")
+def delete_file(category, filename):
+    if category not in EDITOR_CATEGORIES:
+        abort(404)
+
+    directory, extensions, _ = EDITOR_CATEGORIES[category]
+    if (
+        directory.is_symlink()
+        or not directory.is_dir()
+        or not SAFE_FILENAME.fullmatch(filename)
+        or Path(filename).suffix.lower() not in extensions
+    ):
+        abort(404)
+    path = directory / filename
+    if path.is_symlink() or not path.is_file():
+        abort(404)
+    try:
+        path.unlink()
+    except OSError:
+        app.logger.exception("Datei konnte nicht gelöscht werden: %s", path)
+        abort(500, description="Die Datei konnte nicht gelöscht werden.")
+
+    return redirect(url_for({
+        "jobs": "playbooks_page",
+        "tasks": "tasks_page",
+        "inventories": "inventories_page",
+    }[category]))
+
+
 @app.route("/edit/<category>", defaults={"filename": None}, methods=["GET", "POST"])
 @app.route("/edit/<category>/<filename>", methods=["GET", "POST"])
 def editor_page(category, filename):

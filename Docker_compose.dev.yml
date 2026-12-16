@@ -2,6 +2,11 @@
 # Start: docker compose -f Docker_compose.yml -f Docker_compose.dev.yml up -d --build
 services:
   ansible-web:
+    build: .
+    image: rpi-ansible-service-dev
     volumes:
       - .:/app
       - /app/collections
+      - ./inventory:/app/inventory
+      - ./jobs:/app/jobs
+      - ./tasks:/app/tasks
